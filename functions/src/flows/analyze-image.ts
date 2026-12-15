@@ -1,5 +1,5 @@
-import { z } from 'genkit';
-import { getAi, NO_THINKING } from '../genkit';
+import { z } from 'zod';
+import { dataUrlToInlineData, generateStructured, SAFETY_STANDARD } from '../genkit';
 import { StoryStyleSchema, GradeLevelSchema, buildStyleAndGradeHints } from '../prompt-modifiers';
 
 export const AnalyzeImageInputSchema = z.object({
@@ -42,26 +42,17 @@ const SYSTEM_PROMPT = `你是一位富有想像力的繁體中文（台灣）創
 }`;
 
 export async function runAnalyzeImage(input: AnalyzeImageInput): Promise<AnalyzeImageOutput> {
-  const ai = getAi();
   const styleGradeHint = buildStyleAndGradeHints(input);
 
-  const { output } = await ai.generate({
-    prompt: [
+  const output = await generateStructured({
+    contents: [
       { text: SYSTEM_PROMPT + styleGradeHint },
       { text: '請看完這張圖片後，產出一個 5W1H 故事概念：' },
-      { media: { url: input.imageDataUrl } },
+      { inlineData: dataUrlToInlineData(input.imageDataUrl) },
     ],
-    output: { schema: AnalyzeImageOutputSchema },
-    config: {
-      ...NO_THINKING,
-      temperature: 0.95,
-      safetySettings: [
-        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-        { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-      ],
-    },
+    schema: AnalyzeImageOutputSchema,
+    temperature: 0.95,
+    safetySettings: SAFETY_STANDARD,
   });
 
   if (!output) {

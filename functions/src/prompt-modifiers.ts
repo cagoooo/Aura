@@ -2,7 +2,7 @@
 // Each flow that wants to honor user settings calls these helpers and
 // concatenates the fragment into its system prompt.
 
-import { z } from 'genkit';
+import { z } from 'zod';
 
 export const StoryStyleSchema = z.enum([
   'free', 'fairytale', 'wuxia', 'scifi', 'mystery', 'school', 'folklore',

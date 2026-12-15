@@ -1,5 +1,5 @@
-import { z } from 'genkit';
-import { getAi, NO_THINKING } from '../genkit';
+import { z } from 'zod';
+import { generateStructured, SAFETY_STANDARD } from '../genkit';
 import { W1H_ELEMENTS, type W1HKey } from '../constants';
 import { StoryStyleSchema, GradeLevelSchema, buildStyleAndGradeHints } from '../prompt-modifiers';
 
@@ -62,13 +62,9 @@ Or for '何事 (What)':
 export async function runRandomElementGeneration(
   input: RandomElementGenerationInput
 ): Promise<RandomElementGenerationOutput> {
-  const ai = getAi();
   const styleGradeHint = buildStyleAndGradeHints(input);
 
   try {
-    // Use ai.generate (not definePrompt) so we can interpolate runtime
-    // style/grade hints into the system prompt without re-registering
-    // a named prompt every time.
     const promptText = (PROMPT + styleGradeHint).replace(
       /\{\{\{elementLabel\}\}\}/g, input.elementLabel
     ).replace(
@@ -78,19 +74,11 @@ export async function runRandomElementGeneration(
       input.existingOptions.map(o => `  - ${o}`).join('\n')
     );
 
-    const { output } = await ai.generate({
-      prompt: promptText,
-      output: { schema: RandomElementGenerationOutputSchema },
-      config: {
-        ...NO_THINKING,
-        temperature: 1.0,
-        safetySettings: [
-          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-        ],
-      },
+    const output = await generateStructured({
+      contents: promptText,
+      schema: RandomElementGenerationOutputSchema,
+      temperature: 1.0,
+      safetySettings: SAFETY_STANDARD,
     });
     if (!output || !output.generatedText || output.generatedText.trim() === '') {
       console.warn(`AI returned no text for ${input.elementType}, using fallback.`);

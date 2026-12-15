@@ -1,5 +1,5 @@
-import { z } from 'genkit';
-import { getAi, NO_THINKING } from '../genkit';
+import { z } from 'zod';
+import { generateStructured } from '../genkit';
 import { StoryStyleSchema, GradeLevelSchema } from '../prompt-modifiers';
 
 export const ConsistencyCheckInputSchema = z.object({
@@ -62,25 +62,21 @@ If you have another separate issue with 'When', it would be a *new string* in th
 Format your output as a JSON object matching the schema.
 `;
 
-let _prompt: any = null;
-const getPrompt = () => {
-  if (!_prompt) {
-    _prompt = getAi().definePrompt({
-      name: 'consistencyCheckPrompt',
-      input: { schema: ConsistencyCheckInputSchema },
-      output: { schema: ConsistencyCheckOutputSchema },
-      config: { ...NO_THINKING },
-      prompt: PROMPT,
-    });
-  }
-  return _prompt;
-};
-
 export async function runConsistencyCheck(
   input: ConsistencyCheckInput
 ): Promise<ConsistencyCheckOutput> {
-  const prompt = getPrompt();
-  const { output } = await prompt(input);
+  const promptText = PROMPT
+    .replace(/\{\{\{who\}\}\}/g, input.who)
+    .replace(/\{\{\{what\}\}\}/g, input.what)
+    .replace(/\{\{\{when\}\}\}/g, input.when)
+    .replace(/\{\{\{where\}\}\}/g, input.where)
+    .replace(/\{\{\{why\}\}\}/g, input.why)
+    .replace(/\{\{\{how\}\}\}/g, input.how);
+
+  const output = await generateStructured({
+    contents: promptText,
+    schema: ConsistencyCheckOutputSchema,
+  });
   if (!output || !output.suggestions) {
     console.error('Consistency check response missing suggestions:', input);
     return {

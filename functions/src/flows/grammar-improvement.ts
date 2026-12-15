@@ -1,5 +1,5 @@
-import { z } from 'genkit';
-import { getAi, NO_THINKING } from '../genkit';
+import { z } from 'zod';
+import { generateStructured } from '../genkit';
 import { StoryStyleSchema, GradeLevelSchema } from '../prompt-modifiers';
 
 export const GrammarImprovementInputSchema = z.object({
@@ -34,27 +34,20 @@ Return the improved text in the following JSON format:
 }
 `;
 
-let _prompt: any = null;
-const getPrompt = () => {
-  if (!_prompt) {
-    _prompt = getAi().definePrompt({
-      name: 'grammarImprovementPrompt',
-      input: { schema: GrammarImprovementInputSchema },
-      output: { schema: GrammarImprovementOutputSchema },
-      config: { ...NO_THINKING },
-      prompt: PROMPT,
-    });
-  }
-  return _prompt;
-};
-
 export async function runGrammarImprovement(
   input: GrammarImprovementInput
 ): Promise<GrammarImprovementOutput> {
   if (!input.text.trim()) return { refinedText: input.text };
 
-  const prompt = getPrompt();
-  const { output } = await prompt(input);
+  const promptText = PROMPT
+    .replace(/\{\{\{elementLabel\}\}\}/g, input.elementLabel)
+    .replace(/\{\{\{elementType\}\}\}/g, input.elementType)
+    .replace(/\{\{\{text\}\}\}/g, input.text);
+
+  const output = await generateStructured({
+    contents: promptText,
+    schema: GrammarImprovementOutputSchema,
+  });
   if (!output || typeof output.refinedText === 'undefined') {
     return { refinedText: input.text };
   }

@@ -1,5 +1,5 @@
-import { z } from 'genkit';
-import { getAi, NO_THINKING } from '../genkit';
+import { z } from 'zod';
+import { generateStructured, SAFETY_WITH_CIVIC } from '../genkit';
 import { StoryStyleSchema, GradeLevelSchema, buildStyleAndGradeHints } from '../prompt-modifiers';
 
 export const StorySynthesisInputSchema = z.object({
@@ -51,7 +51,6 @@ Output your response as a JSON object matching the schema, including 'title' and
 export async function runStorySynthesis(
   input: StorySynthesisInput
 ): Promise<StorySynthesisOutput> {
-  const ai = getAi();
   const styleGradeHint = buildStyleAndGradeHints(input);
 
   // Inline-replace template vars; runtime-built prompt avoids registry warnings
@@ -64,19 +63,10 @@ export async function runStorySynthesis(
     .replace(/\{\{\{how\}\}\}/g, input.how);
 
   try {
-    const { output } = await ai.generate({
-      prompt: promptText,
-      output: { schema: StorySynthesisOutputSchema },
-      config: {
-        ...NO_THINKING,
-        safetySettings: [
-          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_CIVIC_INTEGRITY', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-        ],
-      },
+    const output = await generateStructured({
+      contents: promptText,
+      schema: StorySynthesisOutputSchema,
+      safetySettings: SAFETY_WITH_CIVIC,
     });
     if (!output || !output.story || !output.title) {
       console.error('Story synthesis response missing title/story:', input);
